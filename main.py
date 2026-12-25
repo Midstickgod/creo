@@ -1,0 +1,264 @@
+import pygame
+from lvl import level # If you want to use a different level, either copy paste the leve in or import something else
+import screens
+import math
+pygame.init()
+PYGAME_DETECT_AVX2 = 1
+settings = { # The * means you can change it in game
+    "windowSize": (1600, 900), #Window is resizeable - This is just the default
+    "FPS": 60,
+    "debug": False, #* f3
+    "cols": ["#ffffcc", "#ffeecc"],
+    "gameSize": 3, #Grid thing takes up a third of the screen,
+    "playerColour": "red",
+    "show%": True, #* %
+    "playerSpeed": 5,
+    "objectColours": ["black"],
+    "noclip": False #Quite easy to make this changeable in game but icba (Tortoised?)
+}
+
+squareWidth = (settings["windowSize"][0] // settings["gameSize"]) // 5
+gridXoffset = settings["windowSize"][0] * (settings["gameSize"] - 1) / settings["gameSize"] / 2
+playerRank = settings["windowSize"][1] // squareWidth - 1
+lineHeight = (playerRank - 1) * squareWidth
+playerSpeed = settings["playerSpeed"] / settings["FPS"]
+
+surface = pygame.display.set_mode(settings["windowSize"], pygame.RESIZABLE)
+pygame.display.set_caption("Creo - Speed")
+calibriSmall = pygame.font.SysFont("Calibri", 15)
+calibriLarge = pygame.font.SysFont("Calibri", 30)
+
+#===CLASSES===#
+
+class Player:
+    def __init__(self):
+        self.name = "Archie"
+        self.coords = [2.5, 0.5]
+        self.controls = ["w", "a", "s", "d"]
+        self.dead = False
+        self.hitbox = (self.coords[0] + 0.25, self.coords[1] + 0.25, 0.5, 0.5)
+        self.finished = False
+
+    def tick(self):
+        if self.finished:
+            return
+            
+        if "left shift" in keysDown:
+            for key in keysDown:
+                if key == self.controls[0]: #Up - W
+                    self.coords[1] += playerSpeed
+                    if self.coords[1] >= level["len"]:
+                        self.finished = True
+                        self.finalCoords = translateCoords(self.coords)
+                        return
+                    if self.coords[1] - levelRank > playerRank:
+                        self.coords[1] -= playerSpeed
+                if key == self.controls[1]: #Left - A
+                    self.coords[0] -= playerSpeed
+                if key == self.controls[2]: #Down - S
+                    self.coords[1] -= playerSpeed
+                if key == self.controls[3]: # Right - D
+                    self.coords[0] += playerSpeed
+        else:
+            for key in keyPresses:
+                if key == self.controls[0]: #Up - W
+                    self.coords[1] += 1
+                    if self.coords[1] >= level["len"]:
+                        self.finished = True
+                        self.finalCoords = translateCoords(self.coords)
+                        return
+                    if self.coords[1] - levelRank > playerRank:
+                        self.coords[1] -= 1
+                if key == self.controls[1]: #Left - A
+                    self.coords[0] -= 1
+                if key == self.controls[2]: #Down - S
+                    self.coords[1] -= 1
+                if key == self.controls[3]: # Right - D
+                    self.coords[0] += 1
+            if keyPresses != {}:
+                self.coords[0] = math.floor(self.coords[0]) + 0.5
+                self.coords[1] = math.floor(self.coords[1]) + 0.5
+        
+        self.coords[1] %= level["len"]
+        self.hitbox = (self.coords[0] - 0.25, self.coords[1] + 0.25, 0.5, 0.5)
+        
+        #Death checks
+        if self.coords[0] < 0 or self.coords[0] > 5:
+            self.dead = True
+        if levelRank - self.coords[1] < playerRank and self.coords[1] < levelRank:
+            self.dead = True
+        
+        for object in objects:
+            if self.hitbox[0] < object.coords[0] + object.dimensions[0] and self.hitbox[0] + self.hitbox[2] > object.coords[0]:
+                if self.hitbox[1] > object.coords[1] - object.dimensions[1] and self.hitbox[1] - self.hitbox[3] < object.coords[1]:
+                    self.dead = True
+                    break
+        
+        if settings["noclip"]:
+            self.dead = False
+
+class Object:
+    def __init__(self, coords, mode):
+        self.mode = mode
+        self.coords = coords
+        self.dimensions = [1, 1]
+        self.colour = settings["objectColours"][mode]
+    def tick():
+        #Write some code here
+        pass
+
+#===FUNCTIONS===#
+
+def translateCoords(coords): #This converts the coords relative to the gameGrid to windowCoords that pygame can use
+    screenX = coords[0] * squareWidth + gridXoffset
+    screenY = (playerRank - coords[1] + levelRank) * squareWidth + tileOffset
+    if screenY > settings["windowSize"][1] * 1.05:
+        screenY -= level["len"] * squareWidth
+    return (screenX, screenY)
+
+#===START===#
+
+tileOffset = 0
+levelRank = 0
+paused = False
+
+player = Player()
+
+objects = []
+for object in level["objects"]:
+    objects.append(Object((object["x"], object["y"]), 0))
+song = pygame.mixer.music.load(level["song"])
+pygame.mixer.music.play(-1)
+bgColour = level["bgColour"]
+speed = level["speed"] #Tiles per second
+speed = (speed * squareWidth) / settings["FPS"] #Tiles per frame
+
+
+#===MAIN LOOP===#
+
+flag = True
+clock = pygame.time.Clock()
+keysDown = {}
+keyPresses = {}
+while flag == True:
+    pygame.display.flip()
+    surface.fill(bgColour)
+
+    if not paused and not player.dead: # This single if statement has all of the tick-logic lol - The rest is basically just graphics
+        tileOffset += speed
+        if tileOffset >= squareWidth:
+            levelRank += 1
+            tileOffset -= squareWidth
+        levelRank %= level["len"]
+        player.tick()
+
+    #Grid - Rendered differently from other stuff cos it's complicated and when commenting I don't know what the fuck is going on
+    for y in range(settings["windowSize"][1] // squareWidth + 1 + len(settings["cols"])):
+        relativeY = y - playerRank - levelRank - 2
+        for x in range(5):
+            colour = settings["cols"][(x+y+levelRank%2)%len(settings["cols"])]
+            if y == playerRank and settings["debug"]:
+                colour = "#ffaaaa"
+            tile = pygame.Rect(x * squareWidth + gridXoffset, (y - len(settings["cols"])) * squareWidth + tileOffset, squareWidth, squareWidth)
+            pygame.draw.rect(surface, colour, tile)
+    
+    #Player
+    if player.finished:
+        pygame.draw.circle(surface, settings["playerColour"], player.finalCoords, squareWidth * (math.sqrt(2) / 4), width=0)
+    else:
+        playerScreenCoords = translateCoords(player.coords)
+        pygame.draw.circle(surface, settings["playerColour"], playerScreenCoords, squareWidth * (math.sqrt(2) / 4), width=0)
+
+    #Objects
+    for object in objects:
+        objectScreenCoords = translateCoords(object.coords)
+        if objectScreenCoords[1] < object.dimensions[1] * -squareWidth or objectScreenCoords[1] > settings["windowSize"][1] * 1:
+            continue
+        else:
+            screenObject = pygame.Rect(objectScreenCoords[0], objectScreenCoords[1], object.dimensions[0] * squareWidth, object.dimensions[1] * squareWidth)
+            pygame.draw.rect(surface, object.colour, screenObject)
+
+    pygame.draw.rect(surface, "white", pygame.Rect(-5, -5, settings["windowSize"][0] + 10, settings["windowSize"][1] + 10), 5)
+    if settings["show%"]:
+        surface.blit(calibriLarge.render(f"{((levelRank + tileOffset / squareWidth) / level["len"] * 100):.1f}%", True, "white"), (settings["windowSize"][0] - 100, 10))
+
+    #Screens
+    if paused:
+        screens.paused(settings["windowSize"], surface)
+    if player.dead:
+        pygame.mixer.music.stop()
+        screens.death(settings["windowSize"], surface)
+    if player.finished:
+        screens.win(settings["windowSize"], surface)
+    
+    if settings["debug"]:
+        pygame.draw.line(surface, "red", (0, lineHeight), (settings["windowSize"][0], lineHeight), width=5)
+        surface.blit(calibriSmall.render(f"FPS: {clock.get_fps():.1f}", True, "white"), (5, 5))
+        surface.blit(calibriSmall.render(f"levelRank: {levelRank}", True, "white"), (5, 20))
+        surface.blit(calibriSmall.render(f"Player coords: X={player.coords[0]}, Y={player.coords[1]}", True, "white"), (5, 35))
+
+        playerScreenHitbox = translateCoords((player.hitbox[0], player.hitbox[1]))
+        hitbox = pygame.Rect(playerScreenHitbox[0], playerScreenHitbox[1], player.hitbox[2] * squareWidth, player.hitbox[3] * squareWidth)
+        pygame.draw.rect(surface, "blue", hitbox)
+    
+    keyPresses = {}
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            pygame.display.quit()
+            print("Quitting...")
+            flag = False
+        if event.type == pygame.KEYDOWN:
+            if settings["debug"]:
+                print(pygame.key.name(event.key))
+            keysDown[pygame.key.name(event.key)] = True
+            keyPresses[pygame.key.name(event.key)] = True
+            if pygame.key.name(event.key) == "f3":
+                settings["debug"] = not settings["debug"]
+                if settings["debug"]:
+                    print("<Debug enabled>")
+                else:
+                    print("<Debug disabled>")
+            if pygame.key.name(event.key) == "p" and not player.dead:
+                paused = not paused
+                if paused:
+                    print("<Pausing>")
+                    pygame.mixer.music.pause()
+                else:
+                    print("<Unpausing>")
+                    pygame.mixer.music.unpause()
+            if pygame.key.name(event.key) == "space" and player.dead:
+                #restart
+                print("<Restarting>")
+                
+                tileOffset = 0
+                levelRank = 0
+                paused = False
+                player = Player()
+                objects = []
+                for object in level["objects"]:
+                    objects.append(Object((object["x"], object["y"]), 0))
+                pygame.mixer.music.play()
+
+            if pygame.key.name(event.key) == "5" and ("left shift" in keysDown or "right shift" in keysDown):
+                settings["show%"] = not settings["show%"]
+                if settings["debug"]:
+                    if settings["show%"]:
+                        print("<Showing Percent>")
+                    else:
+                        print("<Hiding Percent>")
+            if pygame.key.name(event.key) == "q":
+                pygame.display.quit()
+                print("Quitting...")
+                flag = False
+        if event.type == pygame.KEYUP:
+            keysDown.pop(pygame.key.name(event.key))
+        if event.type == pygame.VIDEORESIZE: #I thought it would be harder to make it any sized window - Also means u can larp with hyprland with it
+            settings["windowSize"] = pygame.display.get_surface().get_size()
+
+            squareWidth = (settings["windowSize"][0] // settings["gameSize"]) // 5
+            gridXoffset = settings["windowSize"][0] * (settings["gameSize"] - 1) / settings["gameSize"] / 2
+            playerRank = settings["windowSize"][1] // squareWidth - 1
+            lineHeight = (playerRank - 1) * squareWidth
+            playerSpeed = settings["playerSpeed"] / settings["FPS"]
+
+    clock.tick(settings["FPS"])
