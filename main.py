@@ -13,7 +13,7 @@ settings = { # The * means you can change it in game
     "playerColour": "red",
     "show%": True, #* %
     "playerSpeed": 5,
-    "objectColours": ["black"],
+    "objectColours": ["black", "purple"],
     "noclip": False #Quite easy to make this changeable in game but icba (Tortoised?)
 }
 
@@ -23,7 +23,7 @@ playerRank = settings["windowSize"][1] // squareWidth - 1
 lineHeight = (playerRank - 1) * squareWidth
 playerSpeed = settings["playerSpeed"] / settings["FPS"]
 
-surface = pygame.display.set_mode(settings["windowSize"], pygame.RESIZABLE)
+surface = pygame.display.set_mode(settings["windowSize"])
 pygame.display.set_caption("Creo - Speed")
 calibriSmall = pygame.font.SysFont("Calibri", 15)
 calibriLarge = pygame.font.SysFont("Calibri", 30)
@@ -98,15 +98,34 @@ class Player:
             self.dead = False
 
 class Object:
-    def __init__(self, coords, mode):
-        self.mode = mode
-        self.coords = coords
+    def __init__(self, data):
+        self.data = data
+        self.type = data["type"] #0 is normal (The black ones) and 1 is moving (Purple)
+        self.typeData = data["typeData"]
+        self.coords = [data["x"], data["y"]]
         self.dimensions = [1, 1]
-        self.colour = settings["objectColours"][mode]
-    def tick():
-        #Write some code here
-        pass
-
+        self.colour = settings["objectColours"][self.type]
+        if self.type == 1:
+            self.coordsFrom = self.coords.copy()
+            self.coordsTo = (data["typeData"]["x2"], data["typeData"]["y2"])
+            distance = math.sqrt((self.coordsTo[0] - self.coords[0]) ** 2 + (self.coordsTo[1] - self.coords[1]) ** 2)
+            self.speed = ((self.coordsTo[0] - self.coords[0]) / data["typeData"]["speed"] / settings["FPS"], (self.coordsTo[1] - self.coords[1]) / data["typeData"]["speed"] / settings["FPS"]) #Per frame movement (in the game not screen movement)
+            self.onReturn = False
+    def tick(self):
+        if self.type == 1:
+            if self.onReturn:
+                self.coords[0] -= self.speed[0]
+                self.coords[1] -= self.speed[1]
+                if (self.speed[0] >= 0) == (self.coords[0] <= self.coordsFrom[0]):
+                    if (self.speed[1] >= 0) == (self.coords[1] <= self.coordsFrom[1]):
+                        self.onReturn = False
+            else:
+                self.coords[0] += self.speed[0]
+                self.coords[1] += self.speed[1]
+                if (self.speed[0] >= 0) == (self.coords[0] >= self.coordsTo[0]):
+                    if (self.speed[1] >= 0) == (self.coords[1] >= self.coordsTo[1]):
+                        self.onReturn = True
+                
 #===FUNCTIONS===#
 
 def translateCoords(coords): #This converts the coords relative to the gameGrid to windowCoords that pygame can use
@@ -126,7 +145,7 @@ player = Player()
 
 objects = []
 for object in level["objects"]:
-    objects.append(Object((object["x"], object["y"]), 0))
+    objects.append(Object(object))
 song = pygame.mixer.music.load(level["song"])
 pygame.mixer.music.play(-1)
 bgColour = level["bgColour"]
@@ -151,6 +170,8 @@ while flag == True:
             tileOffset -= squareWidth
         levelRank %= level["len"]
         player.tick()
+        for object in objects:
+            object.tick()
 
     #Grid - Rendered differently from other stuff cos it's complicated and when commenting I don't know what the fuck is going on
     for y in range(settings["windowSize"][1] // squareWidth + 1 + len(settings["cols"])):
@@ -236,7 +257,7 @@ while flag == True:
                 player = Player()
                 objects = []
                 for object in level["objects"]:
-                    objects.append(Object((object["x"], object["y"]), 0))
+                    objects.append(Object(object))
                 pygame.mixer.music.play()
 
             if pygame.key.name(event.key) == "5" and ("left shift" in keysDown or "right shift" in keysDown):

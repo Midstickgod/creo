@@ -3,6 +3,11 @@
 #I also have a list of "compiled" levels - Not that big rn - In the file helpfully named "compiled"
 
 level = ["""
+01111
+00000
+11110
+00000
+01111
 00100
 00000
 00010
@@ -68,36 +73,36 @@ level = ["""
 00000
 00001
 10111
+10131
 10101
 10101
+10121
+10131
 10101
 10101
+10121
+10131
 10101
 10101
+10121
+10131
 10101
 10101
+10121
+10131
 10101
 10101
+10121
+10131
 10101
 10101
+10121
 10101
 10101
+10131
 10101
 10101
-10101
-10101
-10101
-10101
-10101
-10101
-10101
-10101
-10101
-10101
-10101
-10101
-10101
-10101
+10121
 00000
 00001
 00001
@@ -118,22 +123,22 @@ level = ["""
 00100
 01010
 00000
+20003
 00000
-00000
-01000
+21003
 00000
 00000
 10010
 00000
 10000
-00000
+20003
 00100
 10000
 10000
 10000
 00100
-00000
-01000
+00003
+21003
 10011
 00000
 """, "481958_Together.mp3", "#000033", 3]
@@ -155,8 +160,20 @@ def generateLevel(level):
     }
     for y in range(len(main)):
         for x in range(len(main[y])):
-            if main[y][x] == "1":
-                output["objects"].append({"x": x, "y": y})
+            if main[y][x] != "0":
+                if main[y][x] == "1":
+                    output["objects"].append({"x": x, "y": y, "type": 0, "typeData": {}})
+                elif main[y][x] == "2":
+                    output["objects"].append({"x": x, "y": y, "type": 1, "typeData": {}})
+                elif main[y][x] == "3":
+                    for i in range(len(output["objects"]) - 1, -1, -1):
+                        if output["objects"][i]["type"] == 1:
+                            output["objects"][i]["typeData"]["x2"] = x
+                            output["objects"][i]["typeData"]["y2"] = y
+                            output["objects"][i]["typeData"]["speed"] = 1
+                            break
+                else:
+                    output["objects"].append({"x": x, "y": y, "type": int(main[y][x]) - 1, "typeData": {}})
     return output
 
 level = generateLevel(level)
