@@ -2,6 +2,8 @@ import pygame
 from lvl import level # If you want to use a different level, either copy paste the leve in or import something else
 import screens
 import math
+import numpy
+import soundcard
 pygame.init()
 PYGAME_DETECT_AVX2 = 1
 settings = { # The * means you can change it in game
@@ -14,7 +16,18 @@ settings = { # The * means you can change it in game
     "show%": True, #* %
     "playerSpeed": 5,
     "objectColours": ["black", "purple"],
-    "noclip": False #Quite easy to make this changeable in game but icba (Tortoised?)
+    "noclip": False, #Quite easy to make this changeable in game but icba (Tortoised?)
+    "audioVisualiser": {
+        "disabled": False,
+        "chunk": 1024,
+        "bars": 100,
+        "colour": "#ee00aa",
+        "rate": 44100,
+        "attack": 25.0,
+        "decay": 0.15,
+        "gain": 45.0,
+        "overLay": True,
+    },
 }
 
 squareWidth = (settings["windowSize"][0] // settings["gameSize"]) // 5
@@ -27,6 +40,14 @@ surface = pygame.display.set_mode(settings["windowSize"])
 pygame.display.set_caption("Creo - Speed")
 calibriSmall = pygame.font.SysFont("Calibri", 15)
 calibriLarge = pygame.font.SysFont("Calibri", 30)
+
+#Audio visualiser
+defaultSpeaker = soundcard.default_speaker()
+loopbackMic = soundcard.get_microphone(id = str(defaultSpeaker.name), include_loopback = True)
+mic = loopbackMic.recorder(samplerate=settings["audioVisualiser"]["rate"], blocksize = settings["audioVisualiser"]["chunk"])
+mic.__enter__()
+currentHeights = numpy.zeros(settings["audioVisualiser"]["bars"])
+barWidth = settings["windowSize"][0] / settings["audioVisualiser"]["bars"]
 
 #===CLASSES===#
 
@@ -173,6 +194,27 @@ while flag == True:
         for object in objects:
             object.tick()
 
+        #Audio visualiser
+        samples = mic.record(numframes=settings["audioVisualiser"]["chunk"])
+        samples.flatten()
+        fftMagnitudes = numpy.abs(numpy.fft.rfft(samples))
+        usableBins = fftMagnitudes[:len(fftMagnitudes) // 2]
+        binsPerBar = len(usableBins) // settings["audioVisualiser"]["bars"]
+        barValues = [numpy.mean(usableBins[i*binsPerBar:(i+1)*binsPerBar]) for i in range(settings["audioVisualiser"]["bars"])]
+    
+    #Audio visualiser (Graphics)
+    if not settings["audioVisualiser"]["overLay"] and not settings["audioVisualiser"]["disabled"]:
+        for i, val in enumerate(barValues):
+            targetHeight = min(settings["windowSize"][1], numpy.sqrt(val) * settings["audioVisualiser"]["gain"])
+            if targetHeight > currentHeights[i]:
+                currentHeights[i] += (targetHeight - currentHeights[i]) * settings["audioVisualiser"]["attack"]
+            else:
+                currentHeights[i] += (targetHeight - currentHeights[i]) * settings["audioVisualiser"]["decay"]
+            barHeight = int(currentHeights[i])
+            x = i * barWidth
+            y = settings["windowSize"][1] - barHeight
+            pygame.draw.rect(surface, settings["audioVisualiser"]["colour"], (x + 2, y, barWidth - 4, barHeight))
+    
     #Grid - Rendered differently from other stuff cos it's complicated and when commenting I don't know what the fuck is going on
     for y in range(settings["windowSize"][1] // squareWidth + 1 + len(settings["cols"])):
         relativeY = y - playerRank - levelRank - 2
@@ -202,6 +244,19 @@ while flag == True:
     pygame.draw.rect(surface, "white", pygame.Rect(-5, -5, settings["windowSize"][0] + 10, settings["windowSize"][1] + 10), 5)
     if settings["show%"]:
         surface.blit(calibriLarge.render(f"{((levelRank + tileOffset / squareWidth) / level["len"] * 100):.1f}%", True, "white"), (settings["windowSize"][0] - 100, 10))
+    
+    #Audio visualiser - Overlay
+    if settings["audioVisualiser"]["overLay"] and not settings["audioVisualiser"]["disabled"]:
+        for i, val in enumerate(barValues):
+            targetHeight = min(settings["windowSize"][1], numpy.sqrt(val) * settings["audioVisualiser"]["gain"])
+            if targetHeight > currentHeights[i]:
+                currentHeights[i] += (targetHeight - currentHeights[i]) * settings["audioVisualiser"]["attack"]
+            else:
+                currentHeights[i] += (targetHeight - currentHeights[i]) * settings["audioVisualiser"]["decay"]
+            barHeight = int(currentHeights[i])
+            x = i * barWidth
+            y = settings["windowSize"][1] - barHeight
+            pygame.draw.rect(surface, settings["audioVisualiser"]["colour"], (x + 2, y, barWidth - 4, barHeight))
 
     #Screens
     if paused:
@@ -281,5 +336,10 @@ while flag == True:
             playerRank = settings["windowSize"][1] // squareWidth - 1
             lineHeight = (playerRank - 1) * squareWidth
             playerSpeed = settings["playerSpeed"] / settings["FPS"]
+            barWidth = settings["windowSize"][0] / settings["audioVisualiser"]["bars"]
 
     clock.tick(settings["FPS"])
+
+pygame.mixer.music.stop()
+pygame.quit()
+mic.__exit__(None, None, None)
