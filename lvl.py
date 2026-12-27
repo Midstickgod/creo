@@ -141,7 +141,7 @@ level = ["""
 21003
 10011
 00000
-""", "481958_Together.mp3", "#000033", 3]
+""", "481958_Together.mp3", "#000033", 3, ["#ee00aa", True, True]]
 #For the editor, level[0] is a place where I can add objects
 #level[1] is the song
 #level[2] is the backgorund colour
@@ -156,7 +156,12 @@ def generateLevel(level):
         "objects": [],
         "song": level[1],
         "bgColour": level[2],
-        "speed": level[3]
+        "speed": level[3],
+        "audioVisualiser": {
+            "colour": level[4][0],
+            "enabled": level[4][1],
+            "overlay": level[4][2]
+        }
     }
     for y in range(len(main)):
         for x in range(len(main[y])):

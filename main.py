@@ -8,7 +8,7 @@ pygame.init()
 PYGAME_DETECT_AVX2 = 1
 settings = { # The * means you can change it in game
     "windowSize": (1600, 900), #Window is resizeable - This is just the default
-    "FPS": 60,
+    "FPS": 30,
     "debug": False, #* f3
     "cols": ["#ffffcc", "#ffeecc"],
     "gameSize": 3, #Grid thing takes up a third of the screen,
@@ -18,15 +18,12 @@ settings = { # The * means you can change it in game
     "objectColours": ["black", "purple"],
     "noclip": False, #Quite easy to make this changeable in game but icba (Tortoised?)
     "audioVisualiser": {
-        "disabled": False,
         "chunk": 1024,
-        "bars": 100,
-        "colour": "#ee00aa",
+        "bars": 128,
         "rate": 44100,
         "attack": 25.0,
         "decay": 0.15,
         "gain": 45.0,
-        "overLay": True,
     },
 }
 
@@ -203,7 +200,7 @@ while flag == True:
         barValues = [numpy.mean(usableBins[i*binsPerBar:(i+1)*binsPerBar]) for i in range(settings["audioVisualiser"]["bars"])]
     
     #Audio visualiser (Graphics)
-    if not settings["audioVisualiser"]["overLay"] and not settings["audioVisualiser"]["disabled"]:
+    if not level["audioVisualiser"]["overlay"] and level["audioVisualiser"]["enabled"]:
         for i, val in enumerate(barValues):
             targetHeight = min(settings["windowSize"][1], numpy.sqrt(val) * settings["audioVisualiser"]["gain"])
             if targetHeight > currentHeights[i]:
@@ -213,7 +210,7 @@ while flag == True:
             barHeight = int(currentHeights[i])
             x = i * barWidth
             y = settings["windowSize"][1] - barHeight
-            pygame.draw.rect(surface, settings["audioVisualiser"]["colour"], (x + 2, y, barWidth - 4, barHeight))
+            pygame.draw.rect(surface, level["audioVisualiser"]["colour"], (x + 2, y, barWidth - 4, barHeight))
     
     #Grid - Rendered differently from other stuff cos it's complicated and when commenting I don't know what the fuck is going on
     for y in range(settings["windowSize"][1] // squareWidth + 1 + len(settings["cols"])):
@@ -246,7 +243,7 @@ while flag == True:
         surface.blit(calibriLarge.render(f"{((levelRank + tileOffset / squareWidth) / level["len"] * 100):.1f}%", True, "white"), (settings["windowSize"][0] - 100, 10))
     
     #Audio visualiser - Overlay
-    if settings["audioVisualiser"]["overLay"] and not settings["audioVisualiser"]["disabled"]:
+    if level["audioVisualiser"]["overlay"] and level["audioVisualiser"]["enabled"]:
         for i, val in enumerate(barValues):
             targetHeight = min(settings["windowSize"][1], numpy.sqrt(val) * settings["audioVisualiser"]["gain"])
             if targetHeight > currentHeights[i]:
@@ -256,7 +253,7 @@ while flag == True:
             barHeight = int(currentHeights[i])
             x = i * barWidth
             y = settings["windowSize"][1] - barHeight
-            pygame.draw.rect(surface, settings["audioVisualiser"]["colour"], (x + 2, y, barWidth - 4, barHeight))
+            pygame.draw.rect(surface, level["audioVisualiser"]["colour"], (x + 2, y, barWidth - 4, barHeight))
 
     #Screens
     if paused:
@@ -294,7 +291,7 @@ while flag == True:
                     print("<Debug enabled>")
                 else:
                     print("<Debug disabled>")
-            if pygame.key.name(event.key) == "p" and not player.dead:
+            if (pygame.key.name(event.key) == "p") and not player.dead:
                 paused = not paused
                 if paused:
                     print("<Pausing>")
