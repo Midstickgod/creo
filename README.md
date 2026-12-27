@@ -2,6 +2,13 @@ creo:
 
 This is basically a rhythm game I made inspired by Geometry Dash.
 
+How to download:
+If ur a nerd u can download the repo through git (git clone "https://github.com/Midstickgod/creo.git")
+
+To download the packages do pip install [insert whatever missing package until it works] on Windows.
+For Linux you can do (In this case arch) sudo pacman -S python-[insert whatever missing package until it works].
+For Mac idk cos I've never used macOS but I assume similar to windows.
+
 Intructions:
 
 You need to constantly try to go up until eventually you reach the end of the level. The controls are WASD and if you got too low on the screen, you die - I haven't made anything that makes it look like you should die so stop complaining that there's a bug in my code - It's just a skill issue. You need to avoid the objects which are hopefully pretty clear - Black stuff is stationary and purple stuff move. You can also press shift whilst moving to go in tiny steps - Maybe I'll try and find a way to use it but it's kinda useless rn. Also:
