@@ -19,11 +19,11 @@ settings = { # The * means you can change it in game
     "noclip": False, #Quite easy to make this changeable in game but icba (Tortoised?)
     "audioVisualiser": {
         "chunk": 1024,
-        "bars": 128,
+        "bars": 64,
         "rate": 44100,
-        "attack": 25.0,
+        "attack": 50.0,
         "decay": 0.15,
-        "gain": 45.0,
+        "gain": 50.0,
     },
 }
 
@@ -39,12 +39,17 @@ calibriSmall = pygame.font.SysFont("Calibri", 15)
 calibriLarge = pygame.font.SysFont("Calibri", 30)
 
 #Audio visualiser
+if level["audioVisualiser"]["mode"] == 3:
+    settings["audioVisualiser"]["bars"] = settings["audioVisualiser"]["bars"] // 2
 defaultSpeaker = soundcard.default_speaker()
 loopbackMic = soundcard.get_microphone(id = str(defaultSpeaker.name), include_loopback = True)
-mic = loopbackMic.recorder(samplerate=settings["audioVisualiser"]["rate"], blocksize = settings["audioVisualiser"]["chunk"])
+mic = loopbackMic.recorder(samplerate = settings["audioVisualiser"]["rate"], blocksize = settings["audioVisualiser"]["chunk"])
 mic.__enter__()
 currentHeights = numpy.zeros(settings["audioVisualiser"]["bars"])
 barWidth = settings["windowSize"][0] / settings["audioVisualiser"]["bars"]
+if level["audioVisualiser"]["mode"] == 3:
+    barWidth *= (1 / settings["gameSize"]) * (settings["gameSize"] - 1) / 2
+print(barWidth)
 
 #===CLASSES===#
 
@@ -200,9 +205,9 @@ while flag == True:
         barValues = [numpy.mean(usableBins[i*binsPerBar:(i+1)*binsPerBar]) for i in range(settings["audioVisualiser"]["bars"])]
     
     #Audio visualiser (Graphics)
-    if not level["audioVisualiser"]["overlay"] and level["audioVisualiser"]["enabled"]:
+    if level["audioVisualiser"]["mode"] == 2 or level["audioVisualiser"]["mode"] == 3:
         for i, val in enumerate(barValues):
-            targetHeight = min(settings["windowSize"][1], numpy.sqrt(val) * settings["audioVisualiser"]["gain"])
+            targetHeight = numpy.sqrt(val) * settings["audioVisualiser"]["gain"]
             if targetHeight > currentHeights[i]:
                 currentHeights[i] += (targetHeight - currentHeights[i]) * settings["audioVisualiser"]["attack"]
             else:
@@ -211,7 +216,24 @@ while flag == True:
             x = i * barWidth
             y = settings["windowSize"][1] - barHeight
             pygame.draw.rect(surface, level["audioVisualiser"]["colour"], (x + 2, y, barWidth - 4, barHeight))
+            if level["audioVisualiser"]["mode"] == 3:
+                x2 = (settings["windowSize"][0]) - (i + 1) * barWidth
+                pygame.draw.rect(surface, level["audioVisualiser"]["colour"], (x2 + 2, y, barWidth - 4, barHeight))
+
     
+    #Audio visualiser - Other thing
+    if level["audioVisualiser"]["mode"] == 6:
+        for i, val in enumerate(barValues):
+            targetHeight = numpy.sqrt(val) * settings["audioVisualiser"]["gain"]
+            if targetHeight > currentHeights[i]:
+                currentHeights[i] += (targetHeight - currentHeights[i]) * settings["audioVisualiser"]["attack"]
+            else:
+                currentHeights[i] += (targetHeight - currentHeights[i]) * settings["audioVisualiser"]["decay"]
+            barHeight = int(currentHeights[i])
+            x = i * barWidth
+            y = settings["windowSize"][1] - barHeight
+            pygame.draw.rect(surface, level["audioVisualiser"]["colour"], (x + 2, y, barWidth - 4, barHeight))
+
     #Grid - Rendered differently from other stuff cos it's complicated and when commenting I don't know what the fuck is going on
     for y in range(settings["windowSize"][1] // squareWidth + 1 + len(settings["cols"])):
         relativeY = y - playerRank - levelRank - 2
@@ -243,7 +265,7 @@ while flag == True:
         surface.blit(calibriLarge.render(f"{((levelRank + tileOffset / squareWidth) / level["len"] * 100):.1f}%", True, "white"), (settings["windowSize"][0] - 100, 10))
     
     #Audio visualiser - Overlay
-    if level["audioVisualiser"]["overlay"] and level["audioVisualiser"]["enabled"]:
+    if level["audioVisualiser"]["mode"] == 1:
         for i, val in enumerate(barValues):
             targetHeight = min(settings["windowSize"][1], numpy.sqrt(val) * settings["audioVisualiser"]["gain"])
             if targetHeight > currentHeights[i]:
