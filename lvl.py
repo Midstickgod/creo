@@ -102,7 +102,7 @@ level = ["""
 10131
 10101
 10101
-1012105
+1012109
 00000
 00001
 00001
@@ -168,9 +168,11 @@ def generateLevel(level):
         for x in range(len(main[y])):
             if x >= 5:
                 if main[y][x] == "0":
-                    output["triggers"].append({"x": -1, "y": y, "type": "0", "touch": False, "typeData": {"speed": int(main[y][x+1])}})
+                    output["triggers"].append({"x": -1, "y": y, "type": 0, "touch": False, "typeData": {"speed": int(main[y][5:])}})
                     break
-            if main[y][x] != "0":
+                else:
+                    output["triggers"].append({"x": -1, "y": y, "type": int(main[y][x]), "touch": False, "typeData": {}})
+            elif main[y][x] != "0":
                 if main[y][x] == "1":
                     output["objects"].append({"x": x, "y": y, "type": 0, "typeData": {}})
                 elif main[y][x] == "2":

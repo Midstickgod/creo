@@ -16,6 +16,8 @@ settings = { # The * means you can change it in game
     "show%": True, #* %
     "playerSpeed": 5,
     "objectColours": ["black", "purple"],
+    "triggerColours": ["red"],
+    "defaultColour": "white",
     "noclip": False, #Quite easy to make this changeable in game but icba (Tortoised?)
     "audioVisualiser": {
         "chunk": 1024,
@@ -58,7 +60,7 @@ class Player:
     def __init__(self):
         self.name = "Archie"
         self.coords = [2.5, 0.5]
-        self.controls = ["w", "a", "s", "d"]
+        self.controls = [["w", "up"], ["a", "left"], ["s", "down"], ["d", "right"]]
         self.dead = False
         self.hitbox = (self.coords[0] + 0.25, self.coords[1] + 0.25, 0.5, 0.5)
         self.finished = False
@@ -69,7 +71,7 @@ class Player:
             
         if "left shift" in keysDown:
             for key in keysDown:
-                if key == self.controls[0]: #Up - W
+                if key in self.controls[0]: #Up - W
                     self.coords[1] += playerSpeed
                     if self.coords[1] >= level["len"]:
                         self.finished = True
@@ -77,15 +79,15 @@ class Player:
                         return
                     if self.coords[1] - levelRank > playerRank:
                         self.coords[1] -= playerSpeed
-                if key == self.controls[1]: #Left - A
+                if key in self.controls[1]: #Left - A
                     self.coords[0] -= playerSpeed
-                if key == self.controls[2]: #Down - S
+                if key in self.controls[2]: #Down - S
                     self.coords[1] -= playerSpeed
-                if key == self.controls[3]: # Right - D
+                if key in self.controls[3]: # Right - D
                     self.coords[0] += playerSpeed
         else:
             for key in keyPresses:
-                if key == self.controls[0]: #Up - W
+                if key in self.controls[0]: #Up - W
                     self.coords[1] += 1
                     if self.coords[1] >= level["len"]:
                         self.finished = True
@@ -93,11 +95,11 @@ class Player:
                         return
                     if self.coords[1] - levelRank > playerRank:
                         self.coords[1] -= 1
-                if key == self.controls[1]: #Left - A
+                if key in self.controls[1]: #Left - A
                     self.coords[0] -= 1
-                if key == self.controls[2]: #Down - S
+                if key in self.controls[2]: #Down - S
                     self.coords[1] -= 1
-                if key == self.controls[3]: # Right - D
+                if key in self.controls[3]: # Right - D
                     self.coords[0] += 1
             if keyPresses != {}:
                 self.coords[0] = math.floor(self.coords[0]) + 0.5
@@ -128,7 +130,7 @@ class Object:
         self.typeData = data["typeData"]
         self.coords = [data["x"], data["y"]]
         self.dimensions = [1, 1]
-        self.colour = settings["objectColours"][self.type]
+        self.colour = settings["objectColours"][self.type] if self.type <= len(settings["objectColours"]) - 1 else settings["defaultColour"]
         if self.type == 1:
             self.coordsFrom = self.coords.copy()
             self.coordsTo = (self.typeData["x2"], self.typeData["y2"])
@@ -156,7 +158,9 @@ class Trigger:
         self.type = data["type"]
         self.typeData = data["typeData"]
         self.coords = (data["x"], data["y"])
-        if self.type == "0":
+        self.passed = False
+        self.colour = settings["triggerColours"][self.type] if self.type <= len(settings["triggerColours"]) else settings["defaultColour"]
+        if self.type == 0:
             self.newSpeed = self.typeData["speed"]
                 
 #===FUNCTIONS===#
@@ -255,11 +259,24 @@ while flag == True:
     #Objects
     for object in objects:
         objectScreenCoords = translateCoords(object.coords)
-        if objectScreenCoords[1] < object.dimensions[1] * -squareWidth or objectScreenCoords[1] > settings["windowSize"][1] * 1:
+        if objectScreenCoords[1] < object.dimensions[1] * -squareWidth or objectScreenCoords[1] > settings["windowSize"][1]:
             continue
         else:
             screenObject = pygame.Rect(objectScreenCoords[0], objectScreenCoords[1], object.dimensions[0] * squareWidth, object.dimensions[1] * squareWidth)
             pygame.draw.rect(surface, object.colour, screenObject)
+    
+    #Triggers
+    for trigger in triggers:
+        triggerScreenCoords = translateCoords(trigger.coords)
+        if triggerScreenCoords[1] < 0 or triggerScreenCoords[1] > settings["windowSize"][1]:
+            continue
+        else:
+            pygame.draw.line(surface, trigger.colour, (gridXoffset - squareWidth, triggerScreenCoords[1]), (gridXoffset + squareWidth * 6, triggerScreenCoords[1]))
+        if player.coords[1] > trigger.coords[1] and not trigger.passed:
+            if trigger.type == 0:
+                speed = trigger.newSpeed
+                speed = (speed * squareWidth) / settings["FPS"]
+            trigger.passed = True
 
     pygame.draw.rect(surface, "white", pygame.Rect(-5, -5, settings["windowSize"][0] + 10, settings["windowSize"][1] + 10), 5)
     if settings["show%"]:
