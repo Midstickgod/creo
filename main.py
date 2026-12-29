@@ -25,6 +25,7 @@ settings = { # The * means you can change it in game
         "decay": 0.15,
         "gain": 50.0,
     },
+    "muted": True
 }
 
 squareWidth = (settings["windowSize"][0] // settings["gameSize"]) // 5
@@ -130,9 +131,9 @@ class Object:
         self.colour = settings["objectColours"][self.type]
         if self.type == 1:
             self.coordsFrom = self.coords.copy()
-            self.coordsTo = (data["typeData"]["x2"], data["typeData"]["y2"])
+            self.coordsTo = (self.typeData["x2"], self.typeData["y2"])
             distance = math.sqrt((self.coordsTo[0] - self.coords[0]) ** 2 + (self.coordsTo[1] - self.coords[1]) ** 2)
-            self.speed = ((self.coordsTo[0] - self.coords[0]) / data["typeData"]["speed"] / settings["FPS"], (self.coordsTo[1] - self.coords[1]) / data["typeData"]["speed"] / settings["FPS"]) #Per frame movement (in the game not screen movement)
+            self.speed = ((self.coordsTo[0] - self.coords[0]) / self.typeData["speed"] / settings["FPS"], (self.coordsTo[1] - self.coords[1]) / self.typeData["speed"] / settings["FPS"]) #Per frame movement (in the game not screen movement)
             self.onReturn = False
     def tick(self):
         if self.type == 1:
@@ -148,6 +149,15 @@ class Object:
                 if (self.speed[0] >= 0) == (self.coords[0] >= self.coordsTo[0]):
                     if (self.speed[1] >= 0) == (self.coords[1] >= self.coordsTo[1]):
                         self.onReturn = True
+
+class Trigger:
+    def __init__(self, data):
+        self.data = data
+        self.type = data["type"]
+        self.typeData = data["typeData"]
+        self.coords = (data["x"], data["y"])
+        if self.type == "0":
+            self.newSpeed = self.typeData["speed"]
                 
 #===FUNCTIONS===#
 
@@ -169,7 +179,12 @@ player = Player()
 objects = []
 for object in level["objects"]:
     objects.append(Object(object))
+triggers = []
+for trigger in level["triggers"]:
+    triggers.append(Trigger(trigger))
 song = pygame.mixer.music.load(level["song"])
+if settings["muted"]:
+    pygame.mixer.music.set_volume(0)
 pygame.mixer.music.play(-1)
 bgColour = level["bgColour"]
 speed = level["speed"] #Tiles per second
@@ -219,20 +234,6 @@ while flag == True:
             if level["audioVisualiser"]["mode"] == 3:
                 x2 = (settings["windowSize"][0]) - (i + 1) * barWidth
                 pygame.draw.rect(surface, level["audioVisualiser"]["colour"], (x2 + 2, y, barWidth - 4, barHeight))
-
-    
-    #Audio visualiser - Other thing
-    if level["audioVisualiser"]["mode"] == 6:
-        for i, val in enumerate(barValues):
-            targetHeight = numpy.sqrt(val) * settings["audioVisualiser"]["gain"]
-            if targetHeight > currentHeights[i]:
-                currentHeights[i] += (targetHeight - currentHeights[i]) * settings["audioVisualiser"]["attack"]
-            else:
-                currentHeights[i] += (targetHeight - currentHeights[i]) * settings["audioVisualiser"]["decay"]
-            barHeight = int(currentHeights[i])
-            x = i * barWidth
-            y = settings["windowSize"][1] - barHeight
-            pygame.draw.rect(surface, level["audioVisualiser"]["colour"], (x + 2, y, barWidth - 4, barHeight))
 
     #Grid - Rendered differently from other stuff cos it's complicated and when commenting I don't know what the fuck is going on
     for y in range(settings["windowSize"][1] // squareWidth + 1 + len(settings["cols"])):
@@ -321,6 +322,14 @@ while flag == True:
                 else:
                     print("<Unpausing>")
                     pygame.mixer.music.unpause()
+            if pygame.key.name(event.key) == "m":
+                settings["muted"] = not settings["muted"]
+                if settings["muted"]:
+                    print("<Muting>")
+                    pygame.mixer.music.set_volume(0)
+                else:
+                    print("<Unmuting>")
+                    pygame.mixer.music.set_volume(1)
             if pygame.key.name(event.key) == "space" and player.dead:
                 #restart
                 print("<Restarting>")

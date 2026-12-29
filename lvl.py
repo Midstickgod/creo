@@ -72,7 +72,7 @@ level = ["""
 00000
 00000
 00001
-10111
+1011103
 10131
 10101
 10101
@@ -102,7 +102,7 @@ level = ["""
 10131
 10101
 10101
-10121
+1012105
 00000
 00001
 00001
@@ -154,17 +154,22 @@ def generateLevel(level):
     main.reverse()
     output = {
         "len": len(main),
-        "objects": [],
         "song": level[1],
         "bgColour": level[2],
         "speed": level[3],
         "audioVisualiser": {
             "colour": level[4][0],
             "mode": level[4][1]
-        }
+        },
+        "triggers": [],
+        "objects": [],
     }
     for y in range(len(main)):
         for x in range(len(main[y])):
+            if x >= 5:
+                if main[y][x] == "0":
+                    output["triggers"].append({"x": -1, "y": y, "type": "0", "touch": False, "typeData": {"speed": int(main[y][x+1])}})
+                    break
             if main[y][x] != "0":
                 if main[y][x] == "1":
                     output["objects"].append({"x": x, "y": y, "type": 0, "typeData": {}})
