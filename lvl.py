@@ -1,3 +1,5 @@
+import json
+
 #This is where the level is stored - I have a very bare bones editorish thing
 #Then at the end I have a function to convert the level list into what main.py reads
 #I also have a list of "compiled" levels - Not that big rn - In the file helpfully named "compiled"
@@ -190,3 +192,6 @@ def generateLevel(level):
 
 level = generateLevel(level)
 print(level)
+jsonLevel = json.dumps(level, indent=4)
+with open("level.json", "w") as f:
+    f.write(jsonLevel)

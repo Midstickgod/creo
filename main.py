@@ -1,12 +1,15 @@
 import pygame
-from lvl import level # If you want to use a different level, either copy paste the leve in or import something else
+#from lvl import level # If you want to use a different level, either copy paste the leve in or import something else
+import json
+with open("level.json", "r") as level:
+    level = json.load(level)
 import screens
 import math
 import numpy
 import soundcard
 pygame.init()
 PYGAME_DETECT_AVX2 = 1
-settings = { # The * means you can change it in game
+defaultSettings = { # The * means you can change it in game
     "windowSize": (1600, 900), #Window is resizeable - This is just the default
     "FPS": 30,
     "debug": False, #* f3
@@ -23,12 +26,19 @@ settings = { # The * means you can change it in game
         "chunk": 1024,
         "bars": 64,
         "rate": 44100,
-        "attack": 50.0,
+                   "attack": 50.0,
         "decay": 0.15,
         "gain": 50.0,
     },
     "muted": True
 }
+with open("settings.json", "r") as settings:
+    try:
+        settings = json.load(settings)
+    except:
+        settings = defaultSettings
+with open("settings.json", "w") as f:
+    f.write(json.dumps(settings, indent=4))
 
 squareWidth = (settings["windowSize"][0] // settings["gameSize"]) // 5
 gridXoffset = settings["windowSize"][0] * (settings["gameSize"] - 1) / settings["gameSize"] / 2
