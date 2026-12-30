@@ -5,20 +5,18 @@
     ],
     "FPS": 30,
     "debug": false,
-    "cols": [
-        "#ffffcc",
-        "#ffeecc"
-    ],
     "gameSize": 3,
     "playerColour": "red",
     "show%": true,
     "playerSpeed": 5,
     "objectColours": [
         "black",
+        "white",
         "purple"
     ],
     "triggerColours": [
-        "red"
+        "red",
+        "#ffff0000"
     ],
     "defaultColour": "white",
     "noclip": false,
@@ -30,5 +28,5 @@
         "decay": 0.15,
         "gain": 50.0
     },
-    "muted": true
+    "muted": false
 }

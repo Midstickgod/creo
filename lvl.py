@@ -67,13 +67,15 @@ level = ["""
 00010
 00100
 01001
-00000
-10000
-00100
-00000
-00000
-00000
 00001
+10001
+10101
+0000010,5
+00000
+00000
+000001-1,6
+00000
+10001
 1011103
 10131
 10101
@@ -143,12 +145,14 @@ level = ["""
 21003
 10011
 00000
-""", "481958_Together.mp3", "#000033", 3, ["#ee00aa", 3]]
+""", "481958_Together.mp3", "#000033", 3, ["#ee00aa", 3], [0, 5], ["#ffffcc", "#ffeecc"]]
 #For the editor, level[0] is a place where I can add objects
 #level[1] is the song
 #level[2] is the backgorund colour
 #level[3] is the speed of the level (Maybe I'll add player speed but if u wanna mess around I aim for 1.5x speed)
 #level[4] is the audio visualiser settings (colour, enabled, mode[0=Disabled, 1=Overlay, 2=Underlay, 3=Other thing]
+#level[5] is the range for what the level can be (from 0 to 5 by default)
+#level[6] is the grid colour
 
 
 def generateLevel(level):
@@ -159,10 +163,12 @@ def generateLevel(level):
         "song": level[1],
         "bgColour": level[2],
         "speed": level[3],
+        "xRange": (level[5][0], level[5][1]),
         "audioVisualiser": {
             "colour": level[4][0],
             "mode": level[4][1]
         },
+        "gridColours": level[6],
         "triggers": [],
         "objects": [],
     }
@@ -171,23 +177,28 @@ def generateLevel(level):
             if x >= 5:
                 if main[y][x] == "0":
                     output["triggers"].append({"x": -1, "y": y, "type": 0, "touch": False, "typeData": {"speed": float(main[y][6:])}})
-                    break
+                elif main[y][x] == "1":
+                    output["triggers"].append({"x": -1, "y": y, "type": 1, "touch": False, "typeData": {"xRange": [int(main[y][6:].split(",")[i]) for i in [0, 1]]}})
                 else:
                     output["triggers"].append({"x": -1, "y": y, "type": int(main[y][x]), "touch": False, "typeData": {}})
+                break
             elif main[y][x] != "0":
                 if main[y][x] == "1":
-                    output["objects"].append({"x": x, "y": y, "type": 0, "typeData": {}})
+                    output["objects"].append({"x": x, "y": y})
                 elif main[y][x] == "2":
-                    output["objects"].append({"x": x, "y": y, "type": 1, "typeData": {}})
+                    output["objects"].append({"x": x, "y": y, "type": 2, "typeData": {}})
                 elif main[y][x] == "3":
                     for i in range(len(output["objects"]) - 1, -1, -1):
-                        if output["objects"][i]["type"] == 1:
-                            output["objects"][i]["typeData"]["x2"] = x
-                            output["objects"][i]["typeData"]["y2"] = y
-                            output["objects"][i]["typeData"]["speed"] = 1
-                            break
+                        if not "type" in output["objects"][i].keys():
+                            continue
+                        elif output["objects"][i]["type"] != 2:
+                            continue
+                        output["objects"][i]["typeData"]["x2"] = x
+                        output["objects"][i]["typeData"]["y2"] = y
+                        output["objects"][i]["typeData"]["speed"] = 1
+                        break
                 else:
-                    output["objects"].append({"x": x, "y": y, "type": int(main[y][x]) - 1, "typeData": {}})
+                    output["objects"].append({"x": x, "y": y, "type": int(main[y][x]), "typeData": {}})
     return output
 
 level = generateLevel(level)

@@ -8,18 +8,17 @@ import math
 import numpy
 import soundcard
 pygame.init()
-PYGAME_DETECT_AVX2 = 1
+PYGAME_DETECT_AVX2=1
 defaultSettings = { # The * means you can change it in game
     "windowSize": (1600, 900), #Window is resizeable - This is just the default
     "FPS": 30,
     "debug": False, #* f3
-    "cols": ["#ffffcc", "#ffeecc"],
     "gameSize": 3, #Grid thing takes up a third of the screen,
     "playerColour": "red",
     "show%": True, #* %
     "playerSpeed": 5,
-    "objectColours": ["black", "purple"],
-    "triggerColours": ["red"],
+    "objectColours": ["black", "white", "purple"],
+    "triggerColours": ["red", "#ffff0000"],
     "defaultColour": "white",
     "noclip": False, #Quite easy to make this changeable in game but icba (Tortoised?)
     "audioVisualiser": {
@@ -32,10 +31,13 @@ defaultSettings = { # The * means you can change it in game
     },
     "muted": True
 }
+settingsOverride = False
 with open("settings.json", "r") as settings:
     try:
         settings = json.load(settings)
     except:
+        settings = defaultSettings
+    if settingsOverride:
         settings = defaultSettings
 with open("settings.json", "w") as f:
     f.write(json.dumps(settings, indent=4))
@@ -62,7 +64,6 @@ currentHeights = numpy.zeros(settings["audioVisualiser"]["bars"])
 barWidth = settings["windowSize"][0] / settings["audioVisualiser"]["bars"]
 if level["audioVisualiser"]["mode"] == 3:
     barWidth *= (1 / settings["gameSize"]) * (settings["gameSize"] - 1) / 2
-print(barWidth)
 
 #===CLASSES===#
 
@@ -89,12 +90,16 @@ class Player:
                         return
                     if self.coords[1] - levelRank > playerRank:
                         self.coords[1] -= playerSpeed
+                    break
                 if key in self.controls[1]: #Left - A
                     self.coords[0] -= playerSpeed
+                    break
                 if key in self.controls[2]: #Down - S
                     self.coords[1] -= playerSpeed
+                    break
                 if key in self.controls[3]: # Right - D
                     self.coords[0] += playerSpeed
+                    break
         else:
             for key in keyPresses:
                 if key in self.controls[0]: #Up - W
@@ -105,12 +110,16 @@ class Player:
                         return
                     if self.coords[1] - levelRank > playerRank:
                         self.coords[1] -= 1
+                    break
                 if key in self.controls[1]: #Left - A
                     self.coords[0] -= 1
+                    break
                 if key in self.controls[2]: #Down - S
                     self.coords[1] -= 1
+                    break
                 if key in self.controls[3]: # Right - D
                     self.coords[0] += 1
+                    break
             if keyPresses != {}:
                 self.coords[0] = math.floor(self.coords[0]) + 0.5
                 self.coords[1] = math.floor(self.coords[1]) + 0.5
@@ -119,7 +128,7 @@ class Player:
         self.hitbox = (self.coords[0] - 0.25, self.coords[1] + 0.25, 0.5, 0.5)
         
         #Death checks
-        if self.coords[0] < 0 or self.coords[0] > 5:
+        if self.coords[0] < xRange[0] or self.coords[0] > xRange[1]:
             self.dead = True
         if levelRank - self.coords[1] < playerRank and self.coords[1] < levelRank:
             self.dead = True
@@ -136,19 +145,19 @@ class Player:
 class Object:
     def __init__(self, data):
         self.data = data
-        self.type = data["type"] #0 is normal (The black ones) and 1 is moving (Purple)
-        self.typeData = data["typeData"]
+        self.type = data["type"] if "type" in data.keys() else 0 #0 is normal (The black ones) and 2 is moving (Purple)
+        self.typeData = data["typeData"] if "typeData" in data.keys() else {}
         self.coords = [data["x"], data["y"]]
         self.dimensions = [1, 1]
         self.colour = settings["objectColours"][self.type] if self.type <= len(settings["objectColours"]) - 1 else settings["defaultColour"]
-        if self.type == 1:
+        if self.type == 2:
             self.coordsFrom = self.coords.copy()
             self.coordsTo = (self.typeData["x2"], self.typeData["y2"])
             distance = math.sqrt((self.coordsTo[0] - self.coords[0]) ** 2 + (self.coordsTo[1] - self.coords[1]) ** 2)
             self.speed = ((self.coordsTo[0] - self.coords[0]) / self.typeData["speed"] / settings["FPS"], (self.coordsTo[1] - self.coords[1]) / self.typeData["speed"] / settings["FPS"]) #Per frame movement (in the game not screen movement)
             self.onReturn = False
     def tick(self):
-        if self.type == 1:
+        if self.type == 2:
             if self.onReturn:
                 self.coords[0] -= self.speed[0]
                 self.coords[1] -= self.speed[1]
@@ -172,6 +181,8 @@ class Trigger:
         self.colour = settings["triggerColours"][self.type] if self.type <= len(settings["triggerColours"]) else settings["defaultColour"]
         if self.type == 0:
             self.newSpeed = self.typeData["speed"]
+        if self.type == 1:
+            self.newxRange = self.typeData["xRange"]
                 
 #===FUNCTIONS===#
 
@@ -203,7 +214,19 @@ pygame.mixer.music.play(-1)
 bgColour = level["bgColour"]
 speed = level["speed"] #Tiles per second
 speed = (speed * squareWidth) / settings["FPS"] #Tiles per frame
-
+xRange = level["xRange"]
+levelxRanges = [[-128, 127]] * level["len"]
+levelxRanges[0] = level["xRange"]
+for trigger in triggers:
+    if trigger.type != 1:
+        continue
+    levelxRanges[trigger.coords[1]] = trigger.newxRange
+for i in range(len(levelxRanges)):
+    if levelxRanges[i] != [-128, 127]:
+        continue
+    else:
+        levelxRanges[i] = levelxRanges[i-1]
+gridColLen = len(level["gridColours"])
 
 #===MAIN LOOP===#
 
@@ -250,13 +273,13 @@ while flag == True:
                 pygame.draw.rect(surface, level["audioVisualiser"]["colour"], (x2 + 2, y, barWidth - 4, barHeight))
 
     #Grid - Rendered differently from other stuff cos it's complicated and when commenting I don't know what the fuck is going on
-    for y in range(settings["windowSize"][1] // squareWidth + 1 + len(settings["cols"])):
-        relativeY = y - playerRank - levelRank - 2
-        for x in range(5):
-            colour = settings["cols"][(x+y+levelRank%2)%len(settings["cols"])]
+    for y in range(settings["windowSize"][1] // squareWidth + 1 + gridColLen):
+        relativeY = (y - playerRank - levelRank + 2) % level["len"]
+        for x in range(levelxRanges[relativeY][0], levelxRanges[relativeY][1]):
+            colour = level["gridColours"][(x+y+levelRank%2)%gridColLen]
             if y == playerRank and settings["debug"]:
                 colour = "#ffaaaa"
-            tile = pygame.Rect(x * squareWidth + gridXoffset, (y - len(settings["cols"])) * squareWidth + tileOffset, squareWidth, squareWidth)
+            tile = pygame.Rect(x * squareWidth + gridXoffset, (y - gridColLen) * squareWidth + tileOffset, squareWidth, squareWidth)
             pygame.draw.rect(surface, colour, tile)
     
     #Player
@@ -279,6 +302,8 @@ while flag == True:
     for trigger in triggers:
         triggerScreenCoords = translateCoords(trigger.coords)
         if triggerScreenCoords[1] < 0 or triggerScreenCoords[1] > settings["windowSize"][1]:
+            continue
+        elif trigger.type == 1 and not settings["debug"]:
             continue
         else:
             pygame.draw.line(surface, trigger.colour, (gridXoffset - squareWidth, triggerScreenCoords[1]), (gridXoffset + squareWidth * 6, triggerScreenCoords[1]))
@@ -358,7 +383,7 @@ while flag == True:
                     print("<Unmuting>")
                     pygame.mixer.music.set_volume(1)
             if pygame.key.name(event.key) == "space" and player.dead:
-                #restart
+                #Restart
                 print("<Restarting>")
                 tileOffset = 0
                 levelRank = 0
@@ -373,6 +398,7 @@ while flag == True:
                 bgColour = level["bgColour"]
                 speed = level["speed"] #Tiles per second
                 speed = (speed * squareWidth) / settings["FPS"] #Tiles per frame
+                xRange = level["xRange"]
                 pygame.mixer.music.play(-1)
 
             if pygame.key.name(event.key) == "5" and ("left shift" in keysDown or "right shift" in keysDown):
