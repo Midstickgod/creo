@@ -186,6 +186,9 @@ class Trigger:
             self.newSpeed = self.typeData["speed"]
         if self.type == 1:
             self.newxRange = self.typeData["xRange"]
+        if self.type == 4:
+            self.newColour = self.typeData["colour"]
+            self.colour = self.typeData["colour"]
                 
 #===FUNCTIONS===#
 
@@ -313,9 +316,7 @@ while flag == True:
         triggerScreenCoords = translateCoords(trigger.coords)
         if triggerScreenCoords[1] < 0 or triggerScreenCoords[1] > settings["windowSize"][1]:
             continue
-        elif trigger.type == 1 and not settings["debug"]:
-            continue
-        else:
+        elif not (trigger.type == 1 or trigger.type == 4) or settings["debug"]:
             pygame.draw.line(surface, trigger.colour, (gridXoffset - squareWidth, triggerScreenCoords[1]), (gridXoffset + squareWidth * 6, triggerScreenCoords[1]))
         if (trigger.touch and player.coords[1] > trigger.coords[1]) or (not trigger.touch and levelRank > trigger.coords[1]) and not trigger.passed:
             if trigger.type == 0:
@@ -325,6 +326,8 @@ while flag == True:
                 player.pushed = True
             if trigger.type == 3:
                 player.pushed = False
+            if trigger.type == 4:
+                bgColour = trigger.newColour
             trigger.passed = True
 
     pygame.draw.rect(surface, "white", pygame.Rect(-5, -5, settings["windowSize"][0] + 10, settings["windowSize"][1] + 10), 5)

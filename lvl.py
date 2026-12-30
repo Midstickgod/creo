@@ -78,7 +78,7 @@ level = ["""
 10001
 1011103
 10131
-10101
+101014#003300
 10101
 10121
 10131
@@ -148,6 +148,7 @@ level = ["""
 """, "481958_Together.mp3", "#000033", 3, ["#ee00aa", 3], [0, 5], ["#ffffcc", "#ffeecc"]]
 #For the editor, level[0] is a place where I can add objects
 #When things are longer than 5 lines, these a triggers - 0 is speed, 1 is xRange, 2 is push and 3 is pull
+#4 is colour change - transition in ms
 #level[1] is the song
 #level[2] is the backgorund colour
 #level[3] is the speed of the level (Maybe I'll add player speed but if u wanna mess around I aim for 1.5x speed)
@@ -184,6 +185,8 @@ def generateLevel(level):
                     output["triggers"].append({"x": -1, "y": y, "type": 2, "touch": True, "typeData": {}})
                 elif main[y][x] == "3":
                     output["triggers"].append({"x": -1, "y": y, "type": 3, "touch": True, "typeData": {}})
+                elif main[y][x] == "4": 
+                    output["triggers"].append({"x": -1, "y": y, "type": 4, "touch": False, "typeData": {"colour": main[y][6:], "transition": 500}})
                 else:
                     output["triggers"].append({"x": -1, "y": y, "type": int(main[y][x]), "touch": False, "typeData": {}})
                 break
