@@ -27,13 +27,13 @@ level = ["""
 00000
 10010
 00000
-01000
+00000
+000003
 00000
 00000
 00000
-00010
 00000
-00000
+000002
 00011
 00100
 00010
@@ -147,6 +147,7 @@ level = ["""
 00000
 """, "481958_Together.mp3", "#000033", 3, ["#ee00aa", 3], [0, 5], ["#ffffcc", "#ffeecc"]]
 #For the editor, level[0] is a place where I can add objects
+#When things are longer than 5 lines, these a triggers - 0 is speed, 1 is xRange, 2 is push and 3 is pull
 #level[1] is the song
 #level[2] is the backgorund colour
 #level[3] is the speed of the level (Maybe I'll add player speed but if u wanna mess around I aim for 1.5x speed)
@@ -178,7 +179,11 @@ def generateLevel(level):
                 if main[y][x] == "0":
                     output["triggers"].append({"x": -1, "y": y, "type": 0, "touch": False, "typeData": {"speed": float(main[y][6:])}})
                 elif main[y][x] == "1":
-                    output["triggers"].append({"x": -1, "y": y, "type": 1, "touch": False, "typeData": {"xRange": [int(main[y][6:].split(",")[i]) for i in [0, 1]]}})
+                    output["triggers"].append({"x": -1, "y": y, "type": 1, "typeData": {"xRange": [int(main[y][6:].split(",")[i]) for i in [0, 1]]}})
+                elif main[y][x] == "2":
+                    output["triggers"].append({"x": -1, "y": y, "type": 2, "touch": True, "typeData": {}})
+                elif main[y][x] == "3":
+                    output["triggers"].append({"x": -1, "y": y, "type": 3, "touch": True, "typeData": {}})
                 else:
                     output["triggers"].append({"x": -1, "y": y, "type": int(main[y][x]), "touch": False, "typeData": {}})
                 break
@@ -206,3 +211,5 @@ print(level)
 jsonLevel = json.dumps(level, indent=4)
 with open("level.json", "w") as f:
     f.write(jsonLevel)
+with open("compiled", "w") as f:
+    f.write(json.dumps(level, indent=None))

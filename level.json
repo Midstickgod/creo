@@ -38,7 +38,6 @@
             "x": -1,
             "y": 71,
             "type": 1,
-            "touch": false,
             "typeData": {
                 "xRange": [
                     -1,
@@ -50,13 +49,26 @@
             "x": -1,
             "y": 74,
             "type": 1,
-            "touch": false,
             "typeData": {
                 "xRange": [
                     0,
                     5
                 ]
             }
+        },
+        {
+            "x": -1,
+            "y": 111,
+            "type": 2,
+            "touch": true,
+            "typeData": {}
+        },
+        {
+            "x": -1,
+            "y": 116,
+            "type": 3,
+            "touch": true,
+            "typeData": {}
         }
     ],
     "objects": [
@@ -877,14 +889,6 @@
         {
             "x": 4,
             "y": 110
-        },
-        {
-            "x": 3,
-            "y": 113
-        },
-        {
-            "x": 1,
-            "y": 117
         },
         {
             "x": 0,

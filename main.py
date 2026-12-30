@@ -1,5 +1,5 @@
 import pygame
-#from lvl import level # If you want to use a different level, either copy paste the leve in or import something else
+import lvl #Compiled level goes to level.json which is compiled at lvl.py - If you want to play the same level than you can comment this out to make the startup faster
 import json
 with open("level.json", "r") as level:
     level = json.load(level)
@@ -18,7 +18,7 @@ defaultSettings = { # The * means you can change it in game
     "show%": True, #* %
     "playerSpeed": 5,
     "objectColours": ["black", "white", "purple"],
-    "triggerColours": ["red", "#ffff0000"],
+    "triggerColours": ["red", "yellow", "purple", "magenta"],
     "defaultColour": "white",
     "noclip": False, #Quite easy to make this changeable in game but icba (Tortoised?)
     "audioVisualiser": {
@@ -75,11 +75,13 @@ class Player:
         self.dead = False
         self.hitbox = (self.coords[0] + 0.25, self.coords[1] + 0.25, 0.5, 0.5)
         self.finished = False
-
+        self.noclip = settings["noclip"]
+        self.pushed = False
     def tick(self):
         if self.finished:
             return
-            
+        if self.pushed:
+            return
         if "left shift" in keysDown:
             for key in keysDown:
                 if key in self.controls[0]: #Up - W
@@ -139,7 +141,7 @@ class Player:
                     self.dead = True
                     break
         
-        if settings["noclip"]:
+        if self.noclip:
             self.dead = False
 
 class Object:
@@ -175,10 +177,11 @@ class Trigger:
     def __init__(self, data):
         self.data = data
         self.type = data["type"]
+        self.touch = data["touch"] if "touch" in data.keys() else False
         self.typeData = data["typeData"]
         self.coords = (data["x"], data["y"])
         self.passed = False
-        self.colour = settings["triggerColours"][self.type] if self.type <= len(settings["triggerColours"]) else settings["defaultColour"]
+        self.colour = settings["triggerColours"][self.type] if self.type <= len(settings["triggerColours"]) - 1 else settings["defaultColour"]
         if self.type == 0:
             self.newSpeed = self.typeData["speed"]
         if self.type == 1:
@@ -286,6 +289,13 @@ while flag == True:
     if player.finished:
         pygame.draw.circle(surface, settings["playerColour"], player.finalCoords, squareWidth * (math.sqrt(2) / 4), width=0)
     else:
+        if player.pushed:
+            if player.coords[1] > levelRank + 2:
+                player.coords[1] -= 0.1
+            elif player.coords[1] < levelRank + 2:
+                player.coords[1] += 0.1
+            else:
+                player.coords[1] += speed
         playerScreenCoords = translateCoords(player.coords)
         pygame.draw.circle(surface, settings["playerColour"], playerScreenCoords, squareWidth * (math.sqrt(2) / 4), width=0)
 
@@ -307,10 +317,14 @@ while flag == True:
             continue
         else:
             pygame.draw.line(surface, trigger.colour, (gridXoffset - squareWidth, triggerScreenCoords[1]), (gridXoffset + squareWidth * 6, triggerScreenCoords[1]))
-        if player.coords[1] > trigger.coords[1] and not trigger.passed:
+        if (trigger.touch and player.coords[1] > trigger.coords[1]) or (not trigger.touch and levelRank > trigger.coords[1]) and not trigger.passed:
             if trigger.type == 0:
                 speed = trigger.newSpeed
                 speed = (speed * squareWidth) / settings["FPS"]
+            if trigger.type == 2:
+                player.pushed = True
+            if trigger.type == 3:
+                player.pushed = False
             trigger.passed = True
 
     pygame.draw.rect(surface, "white", pygame.Rect(-5, -5, settings["windowSize"][0] + 10, settings["windowSize"][1] + 10), 5)

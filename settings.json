@@ -16,7 +16,9 @@
     ],
     "triggerColours": [
         "red",
-        "#ffff0000"
+        "yellow",
+        "purple",
+        "magenta"
     ],
     "defaultColour": "white",
     "noclip": false,
