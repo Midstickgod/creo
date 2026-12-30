@@ -241,7 +241,7 @@ while flag == True:
         if not (player.finished or player.pushed):
             player.tick()
         if player.pushed:
-            if player.coords[1] > levelRank + 2 + tileOffset / squareWidth
+            if player.coords[1] > levelRank + 2 + tileOffset / squareWidth:
                 player.coords[1] -= 0.1
                 if player.coords[1] < levelRank + 2:
                     player.coords[1] = levelRank + 2 + tileOffset / squareWidth
