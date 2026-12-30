@@ -78,10 +78,6 @@ class Player:
         self.noclip = settings["noclip"]
         self.pushed = False
     def tick(self):
-        if self.finished:
-            return
-        if self.pushed:
-            return
         if "left shift" in keysDown:
             for key in keysDown:
                 if key in self.controls[0]: #Up - W
@@ -92,16 +88,12 @@ class Player:
                         return
                     if self.coords[1] - levelRank > playerRank:
                         self.coords[1] -= playerSpeed
-                    break
                 if key in self.controls[1]: #Left - A
                     self.coords[0] -= playerSpeed
-                    break
                 if key in self.controls[2]: #Down - S
                     self.coords[1] -= playerSpeed
-                    break
                 if key in self.controls[3]: # Right - D
                     self.coords[0] += playerSpeed
-                    break
         else:
             for key in keyPresses:
                 if key in self.controls[0]: #Up - W
@@ -112,16 +104,12 @@ class Player:
                         return
                     if self.coords[1] - levelRank > playerRank:
                         self.coords[1] -= 1
-                    break
                 if key in self.controls[1]: #Left - A
                     self.coords[0] -= 1
-                    break
                 if key in self.controls[2]: #Down - S
                     self.coords[1] -= 1
-                    break
                 if key in self.controls[3]: # Right - D
                     self.coords[0] += 1
-                    break
             if keyPresses != {}:
                 self.coords[0] = math.floor(self.coords[0]) + 0.5
                 self.coords[1] = math.floor(self.coords[1]) + 0.5
@@ -250,7 +238,15 @@ while flag == True:
             levelRank += 1
             tileOffset -= squareWidth
         levelRank %= level["len"]
-        player.tick()
+        if not (player.finished or player.pushed):
+            player.tick()
+        if player.pushed:
+            if player.coords[1] > levelRank + 2 + tileOffset / squareWidth
+                player.coords[1] -= 0.1
+                if player.coords[1] < levelRank + 2:
+                    player.coords[1] = levelRank + 2 + tileOffset / squareWidth
+            else:
+                player.coords[1] = levelRank + 2 + tileOffset / squareWidth
         for object in objects:
             object.tick()
 
@@ -261,7 +257,7 @@ while flag == True:
         usableBins = fftMagnitudes[:len(fftMagnitudes) // 2]
         binsPerBar = len(usableBins) // settings["audioVisualiser"]["bars"]
         barValues = [numpy.mean(usableBins[i*binsPerBar:(i+1)*binsPerBar]) for i in range(settings["audioVisualiser"]["bars"])]
-    
+        
     #Audio visualiser (Graphics)
     if level["audioVisualiser"]["mode"] == 2 or level["audioVisualiser"]["mode"] == 3:
         for i, val in enumerate(barValues):
@@ -292,13 +288,6 @@ while flag == True:
     if player.finished:
         pygame.draw.circle(surface, settings["playerColour"], player.finalCoords, squareWidth * (math.sqrt(2) / 4), width=0)
     else:
-        if player.pushed:
-            if player.coords[1] > levelRank + 2:
-                player.coords[1] -= 0.1
-            elif player.coords[1] < levelRank + 2:
-                player.coords[1] += 0.1
-            else:
-                player.coords[1] += speed
         playerScreenCoords = translateCoords(player.coords)
         pygame.draw.circle(surface, settings["playerColour"], playerScreenCoords, squareWidth * (math.sqrt(2) / 4), width=0)
 
