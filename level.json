@@ -14,7 +14,7 @@
             "type": 0,
             "touch": false,
             "typeData": {
-                "speed": 5
+                "speed": 5.0
             }
         },
         {
@@ -23,7 +23,7 @@
             "type": 0,
             "touch": false,
             "typeData": {
-                "speed": 3
+                "speed": 3.0
             }
         }
     ],

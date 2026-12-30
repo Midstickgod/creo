@@ -26,7 +26,7 @@ defaultSettings = { # The * means you can change it in game
         "chunk": 1024,
         "bars": 64,
         "rate": 44100,
-                   "attack": 50.0,
+        "attack": 50.0,
         "decay": 0.15,
         "gain": 50.0,
     },
@@ -360,7 +360,6 @@ while flag == True:
             if pygame.key.name(event.key) == "space" and player.dead:
                 #restart
                 print("<Restarting>")
-                
                 tileOffset = 0
                 levelRank = 0
                 paused = False
@@ -368,7 +367,13 @@ while flag == True:
                 objects = []
                 for object in level["objects"]:
                     objects.append(Object(object))
-                pygame.mixer.music.play()
+                triggers = []
+                for trigger in level["triggers"]:
+                    triggers.append(Trigger(trigger))
+                bgColour = level["bgColour"]
+                speed = level["speed"] #Tiles per second
+                speed = (speed * squareWidth) / settings["FPS"] #Tiles per frame
+                pygame.mixer.music.play(-1)
 
             if pygame.key.name(event.key) == "5" and ("left shift" in keysDown or "right shift" in keysDown):
                 settings["show%"] = not settings["show%"]

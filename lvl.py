@@ -170,7 +170,7 @@ def generateLevel(level):
         for x in range(len(main[y])):
             if x >= 5:
                 if main[y][x] == "0":
-                    output["triggers"].append({"x": -1, "y": y, "type": 0, "touch": False, "typeData": {"speed": int(main[y][5:])}})
+                    output["triggers"].append({"x": -1, "y": y, "type": 0, "touch": False, "typeData": {"speed": float(main[y][6:])}})
                     break
                 else:
                     output["triggers"].append({"x": -1, "y": y, "type": int(main[y][x]), "touch": False, "typeData": {}})
