@@ -20,7 +20,7 @@ defaultSettings = { # The * means you can change it in game
     "objectColours": ["black", "white", "purple"],
     "triggerColours": ["red", "yellow", "purple", "magenta"],
     "defaultColour": "white",
-    "noclip": False, #Quite easy to make this changeable in game but icba (Tortoised?)
+    "noclip": True, #Quite easy to make this changeable in game but icba (Tortoised?)
     "audioVisualiser": {
         "chunk": 1024,
         "bars": 64,
@@ -29,9 +29,11 @@ defaultSettings = { # The * means you can change it in game
         "decay": 0.15,
         "gain": 50.0,
     },
-    "muted": True
+    "muted": False,
+    "fullscreen": True #* f or f4
 }
-settingsOverride = False
+start = 0
+settingsOverride = True
 with open("settings.json", "r") as settings:
     try:
         settings = json.load(settings)
@@ -45,10 +47,13 @@ with open("settings.json", "w") as f:
 squareWidth = (settings["windowSize"][0] // settings["gameSize"]) // 5
 gridXoffset = settings["windowSize"][0] * (settings["gameSize"] - 1) / settings["gameSize"] / 2
 playerRank = settings["windowSize"][1] // squareWidth - 1
-lineHeight = (playerRank - 1) * squareWidth
+lineHeight = (playerRank - 2) * squareWidth
 playerSpeed = settings["playerSpeed"] / settings["FPS"]
+if settings["fullscreen"]:
+    surface = pygame.display.set_mode(settings["windowSize"], pygame.FULLSCREEN)
+else:
+    surface = pygame.display.set_mode(settings["windowSize"], pygame.RESIZABLE)
 
-surface = pygame.display.set_mode(settings["windowSize"])
 pygame.display.set_caption("Creo - Speed")
 calibriSmall = pygame.font.SysFont("Calibri", 15)
 calibriLarge = pygame.font.SysFont("Calibri", 30)
@@ -70,7 +75,7 @@ if level["audioVisualiser"]["mode"] == 3:
 class Player:
     def __init__(self):
         self.name = "Archie"
-        self.coords = [2.5, 0.5]
+        self.coords = [2.5, start + 0.5]
         self.controls = [["w", "up"], ["a", "left"], ["s", "down"], ["d", "right"]]
         self.dead = False
         self.hitbox = (self.coords[0] + 0.25, self.coords[1] + 0.25, 0.5, 0.5)
@@ -112,13 +117,19 @@ class Player:
                     self.coords[0] += 1
             if keyPresses != {}:
                 self.coords[0] = math.floor(self.coords[0]) + 0.5
-                self.coords[1] = math.floor(self.coords[1]) + 0.5
-        
+                self.coords[1] = math.floor(self.coords[1]) + 0.5#Rounds it to nearest square if your not aligned
+                if self.coords[0] < levelxRanges[int(self.coords[1])][0]:#Generosity
+                    self.coords[0] += 1
+                if self.coords[0] > levelxRanges[int(self.coords[1])][1]:
+                    self.coords[0]
+                if levelRank - self.coords[1] < playerRank and self.coords[1] < levelRank:
+                    self.coords[1] += 1
+
         self.coords[1] %= level["len"]
         self.hitbox = (self.coords[0] - 0.25, self.coords[1] + 0.25, 0.5, 0.5)
         
         #Death checks
-        if self.coords[0] < xRange[0] or self.coords[0] > xRange[1]:
+        if self.coords[0] < levelxRanges[int(self.coords[1])][0] or self.coords[0] > levelxRanges[int(self.coords[1])][1]:
             self.dead = True
         if levelRank - self.coords[1] < playerRank and self.coords[1] < levelRank:
             self.dead = True
@@ -180,17 +191,17 @@ class Trigger:
                 
 #===FUNCTIONS===#
 
-def translateCoords(coords): #This converts the coords relative to the gameGrid to windowCoords that pygame can use
+def translateCoords(coords): #This converts the coords relative to the game grid to windowCoords that pygame can use
     screenX = coords[0] * squareWidth + gridXoffset
     screenY = (playerRank - coords[1] + levelRank) * squareWidth + tileOffset
-    if screenY > settings["windowSize"][1] * 1.05:
+    if screenY > settings["windowSize"][1]:
         screenY -= level["len"] * squareWidth
     return (screenX, screenY)
 
 #===START===#
 
 tileOffset = 0
-levelRank = 0
+levelRank = start
 paused = False
 
 player = Player()
@@ -204,6 +215,25 @@ for trigger in level["triggers"]:
 song = pygame.mixer.music.load(level["song"])
 if settings["muted"]:
     pygame.mixer.music.set_volume(0)
+
+#Annoying algorithm to calculate the length of time to get to a specific point in the level
+orderedSpeeds = triggers.copy()
+orderedSpeeds = list(filter(lambda i: i.type == 0, orderedSpeeds))
+orderedSpeeds = [[i.newSpeed, i.coords[1]] for i in orderedSpeeds] #first element is speed second element is y level
+orderedSpeeds.append([level["speed"], 0])
+orderedSpeeds.sort(key=lambda element: element[1])
+print(orderedSpeeds)
+levelLen = 0
+flag = True
+for i in range(1, len(orderedSpeeds)):
+    levelLen += (orderedSpeeds[i][1] - orderedSpeeds[i - 1][1]) / orderedSpeeds[i - 1][0]
+    if orderedSpeeds[i][1] >= start and flag:
+        flag = False
+        group = orderedSpeeds[i]
+        startLen = levelLen
+print("Length: " + str(int(levelLen)) + "s")
+print(group, startLen)
+
 pygame.mixer.music.play(-1)
 bgColour = level["bgColour"]
 speed = level["speed"] #Tiles per second
@@ -212,15 +242,14 @@ xRange = level["xRange"]
 levelxRanges = [[-128, 127]] * level["len"]
 levelxRanges[0] = level["xRange"]
 for trigger in triggers:
-    if trigger.type != 1:
-        continue
-    levelxRanges[trigger.coords[1]] = trigger.newxRange
-for i in range(len(levelxRanges)):
-    if levelxRanges[i] != [-128, 127]:
-        continue
-    else:
+    if trigger.type == 1:
+        levelxRanges[trigger.coords[1]] = trigger.newxRange
+for i in range(1, len(levelxRanges)):
+    if levelxRanges[i] == [-128, 127]:
         levelxRanges[i] = levelxRanges[i-1]
 gridColLen = len(level["gridColours"])
+darken = 0.3
+darkenedGrid = [pygame.Color(i).lerp("black", darken) for i in level["gridColours"]]
 
 #===MAIN LOOP===#
 
@@ -275,13 +304,16 @@ while flag == True:
                 pygame.draw.rect(surface, level["audioVisualiser"]["colour"], (x2 + 2, y, barWidth - 4, barHeight))
 
     #Grid - Rendered differently from other stuff cos it's complicated and when commenting I don't know what the fuck is going on
-    for y in range(settings["windowSize"][1] // squareWidth + 1 + gridColLen):
-        relativeY = (y - playerRank - levelRank + 2) % level["len"]
+    for y in range(-1, settings["windowSize"][1] // squareWidth + 1):
+        relativeY = (levelRank + playerRank - y) % level["len"]
         for x in range(levelxRanges[relativeY][0], levelxRanges[relativeY][1]):
-            colour = level["gridColours"][(x+y+levelRank%2)%gridColLen]
+            if relativeY <= levelRank + 2:
+                colour = darkenedGrid[(x+y+levelRank%2)%gridColLen]
+            else:
+                colour = level["gridColours"][(x+y+levelRank%2)%gridColLen]
             if y == playerRank and settings["debug"]:
                 colour = "#ffaaaa"
-            tile = pygame.Rect(x * squareWidth + gridXoffset, (y - gridColLen) * squareWidth + tileOffset, squareWidth, squareWidth)
+            tile = pygame.Rect(x * squareWidth + gridXoffset, (y) * squareWidth + tileOffset, squareWidth, squareWidth)
             pygame.draw.rect(surface, colour, tile)
     
     #Player
@@ -303,21 +335,21 @@ while flag == True:
     #Triggers
     for trigger in triggers:
         triggerScreenCoords = translateCoords(trigger.coords)
-        if triggerScreenCoords[1] < 0 or triggerScreenCoords[1] > settings["windowSize"][1]:
-            continue
-        elif not (trigger.type == 1 or trigger.type == 4) or settings["debug"]:
-            pygame.draw.line(surface, trigger.colour, (gridXoffset - squareWidth, triggerScreenCoords[1]), (gridXoffset + squareWidth * 6, triggerScreenCoords[1]))
-        if (trigger.touch and player.coords[1] > trigger.coords[1]) or (not trigger.touch and levelRank > trigger.coords[1]) and not trigger.passed:
-            if trigger.type == 0:
-                speed = trigger.newSpeed
-                speed = (speed * squareWidth) / settings["FPS"]
-            if trigger.type == 2:
-                player.pushed = True
-            if trigger.type == 3:
-                player.pushed = False
-            if trigger.type == 4:
-                bgColour = trigger.newColour
-            trigger.passed = True
+        if not (triggerScreenCoords[1] < 0 or triggerScreenCoords[1] > settings["windowSize"][1] or trigger.passed):
+            if not (trigger.type == 1 or trigger.type == 4) or settings["debug"]:
+                pygame.draw.line(surface, trigger.colour, (gridXoffset - squareWidth, triggerScreenCoords[1]), (gridXoffset + squareWidth * 6, triggerScreenCoords[1]))
+            if (trigger.touch and player.coords[1] > trigger.coords[1]) or (not trigger.touch and levelRank + 2 + tileOffset / squareWidth > trigger.coords[1]) and not trigger.passed:
+                if trigger.type == 0:
+                    speed = trigger.newSpeed
+                    speed = (speed * squareWidth) / settings["FPS"]
+                if trigger.type == 2:
+                    player.pushed = True
+                if trigger.type == 3:
+                    player.pushed = False
+                if trigger.type == 4:
+                    bgColour = trigger.newColour
+                trigger.passed = True
+    pygame.draw.line(surface, "green", (0, lineHeight), (settings["windowSize"][0], lineHeight), width=2)
 
     pygame.draw.rect(surface, "white", pygame.Rect(-5, -5, settings["windowSize"][0] + 10, settings["windowSize"][1] + 10), 5)
     if settings["show%"]:
@@ -344,11 +376,12 @@ while flag == True:
         screens.death(settings["windowSize"], surface)
     if player.finished:
         screens.win(settings["windowSize"], surface)
-    
+   
+    #Debug
     if settings["debug"]:
-        pygame.draw.line(surface, "red", (0, lineHeight), (settings["windowSize"][0], lineHeight), width=5)
         surface.blit(calibriSmall.render(f"FPS: {clock.get_fps():.1f}", True, "white"), (5, 5))
         surface.blit(calibriSmall.render(f"levelRank: {levelRank}", True, "white"), (5, 20))
+        surface.blit(calibriSmall.render(f"playerRank: {playerRank}", True, "white"), (5, 50))
         surface.blit(calibriSmall.render(f"Player coords: X={player.coords[0]}, Y={player.coords[1]}", True, "white"), (5, 35))
 
         playerScreenHitbox = translateCoords((player.hitbox[0], player.hitbox[1]))
@@ -388,11 +421,15 @@ while flag == True:
                 else:
                     print("<Unmuting>")
                     pygame.mixer.music.set_volume(1)
-            if pygame.key.name(event.key) == "space" and player.dead:
+            if pygame.key.name(event.key) == "f" or pygame.key.name(event.key) == "f4":
+                pygame.display.toggle_fullscreen()
+                settings["fullscreen"] = not settings["fullscreen"]
+                print("Toggling fullscreen")
+            if pygame.key.name(event.key) == "space" and (player.dead or player.finished):
                 #Restart
                 print("<Restarting>")
                 tileOffset = 0
-                levelRank = 0
+                levelRank = start
                 paused = False
                 player = Player()
                 objects = []
@@ -406,6 +443,15 @@ while flag == True:
                 speed = (speed * squareWidth) / settings["FPS"] #Tiles per frame
                 xRange = level["xRange"]
                 pygame.mixer.music.play(-1)
+                levelxRanges = [[-128, 127]] * level["len"]
+                levelxRanges[0] = level["xRange"]
+                for trigger in triggers:
+                    if trigger.type == 1:
+                        levelxRanges[trigger.coords[1]] = trigger.newxRange
+                for i in range(1, len(levelxRanges)):
+                    if levelxRanges[i] == [-128, 127]:
+                        levelxRanges[i] = levelxRanges[i-1]
+                gridColLen = len(level["gridColours"])
 
             if pygame.key.name(event.key) == "5" and ("left shift" in keysDown or "right shift" in keysDown):
                 settings["show%"] = not settings["show%"]

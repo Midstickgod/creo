@@ -21,7 +21,7 @@
         "magenta"
     ],
     "defaultColour": "white",
-    "noclip": false,
+    "noclip": true,
     "audioVisualiser": {
         "chunk": 1024,
         "bars": 64,
@@ -30,5 +30,6 @@
         "decay": 0.15,
         "gain": 50.0
     },
-    "muted": false
+    "muted": false,
+    "fullscreen": true
 }
