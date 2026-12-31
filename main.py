@@ -5,7 +5,7 @@ with open("level.json", "r") as level:
     level = json.load(level)
 import screens
 import math
-import numpy
+import numpy as np
 import soundcard
 pygame.init()
 PYGAME_DETECT_AVX2=1
@@ -20,7 +20,7 @@ defaultSettings = { # The * means you can change it in game
     "objectColours": ["black", "white", "purple"],
     "triggerColours": ["red", "yellow", "purple", "magenta"],
     "defaultColour": "white",
-    "noclip": True, #Quite easy to make this changeable in game but icba (Tortoised?)
+    "noclip": False, #Quite easy to make this changeable in game but icba (Tortoised?)
     "audioVisualiser": {
         "chunk": 1024,
         "bars": 64,
@@ -32,8 +32,8 @@ defaultSettings = { # The * means you can change it in game
     "muted": False,
     "fullscreen": True #* f or f4
 }
-start = 0
-settingsOverride = True
+start = 0 #Start the level at the y-level
+settingsOverride = False
 with open("settings.json", "r") as settings:
     try:
         settings = json.load(settings)
@@ -65,7 +65,7 @@ defaultSpeaker = soundcard.default_speaker()
 loopbackMic = soundcard.get_microphone(id = str(defaultSpeaker.name), include_loopback = True)
 mic = loopbackMic.recorder(samplerate = settings["audioVisualiser"]["rate"], blocksize = settings["audioVisualiser"]["chunk"])
 mic.__enter__()
-currentHeights = numpy.zeros(settings["audioVisualiser"]["bars"])
+currentHeights = np.zeros(settings["audioVisualiser"]["bars"])
 barWidth = settings["windowSize"][0] / settings["audioVisualiser"]["bars"]
 if level["audioVisualiser"]["mode"] == 3:
     barWidth *= (1 / settings["gameSize"]) * (settings["gameSize"] - 1) / 2
@@ -221,22 +221,27 @@ orderedSpeeds = triggers.copy()
 orderedSpeeds = list(filter(lambda i: i.type == 0, orderedSpeeds))
 orderedSpeeds = [[i.newSpeed, i.coords[1]] for i in orderedSpeeds] #first element is speed second element is y level
 orderedSpeeds.append([level["speed"], 0])
+orderedSpeeds.append([level["speed"], level["len"]])
 orderedSpeeds.sort(key=lambda element: element[1])
 print(orderedSpeeds)
 levelLen = 0
+totalTime = 0
 flag = True
-for i in range(1, len(orderedSpeeds)):
-    levelLen += (orderedSpeeds[i][1] - orderedSpeeds[i - 1][1]) / orderedSpeeds[i - 1][0]
-    if orderedSpeeds[i][1] >= start and flag:
-        flag = False
-        group = orderedSpeeds[i]
-        startLen = levelLen
-print("Length: " + str(int(levelLen)) + "s")
-print(group, startLen)
-
-pygame.mixer.music.play(-1)
+for i in range(len(orderedSpeeds)):
+    if not i == len(orderedSpeeds) - 1:
+        totalTime += (orderedSpeeds[i + 1][1] - orderedSpeeds[i][1]) / orderedSpeeds[i][0]
+        if orderedSpeeds[i + 1][1] > start and flag:
+            flag = False
+            group = orderedSpeeds[i]
+            startTime = totalTime - ((orderedSpeeds[i + 1][1] - orderedSpeeds[i][1]) / orderedSpeeds[i][0])
+        print(i, orderedSpeeds[i], totalTime)
+print(startTime)
+startTime = startTime + (start - group[1]) / group[0]
+print(group, startTime)
+print("Level length: " + str(int(totalTime)) + "s")
+pygame.mixer.music.play(-1, startTime)
 bgColour = level["bgColour"]
-speed = level["speed"] #Tiles per second
+speed = group[0] #Tiles per second
 speed = (speed * squareWidth) / settings["FPS"] #Tiles per frame
 xRange = level["xRange"]
 levelxRanges = [[-128, 127]] * level["len"]
@@ -282,15 +287,15 @@ while flag == True:
         #Audio visualiser
         samples = mic.record(numframes=settings["audioVisualiser"]["chunk"])
         samples.flatten()
-        fftMagnitudes = numpy.abs(numpy.fft.rfft(samples))
+        fftMagnitudes = np.abs(np.fft.rfft(samples))
         usableBins = fftMagnitudes[:len(fftMagnitudes) // 2]
         binsPerBar = len(usableBins) // settings["audioVisualiser"]["bars"]
-        barValues = [numpy.mean(usableBins[i*binsPerBar:(i+1)*binsPerBar]) for i in range(settings["audioVisualiser"]["bars"])]
+        barValues = [np.mean(usableBins[i*binsPerBar:(i+1)*binsPerBar]) for i in range(settings["audioVisualiser"]["bars"])]
         
     #Audio visualiser (Graphics)
     if level["audioVisualiser"]["mode"] == 2 or level["audioVisualiser"]["mode"] == 3:
         for i, val in enumerate(barValues):
-            targetHeight = numpy.sqrt(val) * settings["audioVisualiser"]["gain"]
+            targetHeight = np.sqrt(val) * settings["audioVisualiser"]["gain"]
             if targetHeight > currentHeights[i]:
                 currentHeights[i] += (targetHeight - currentHeights[i]) * settings["audioVisualiser"]["attack"]
             else:
@@ -358,7 +363,7 @@ while flag == True:
     #Audio visualiser - Overlay
     if level["audioVisualiser"]["mode"] == 1:
         for i, val in enumerate(barValues):
-            targetHeight = min(settings["windowSize"][1], numpy.sqrt(val) * settings["audioVisualiser"]["gain"])
+            targetHeight = min(settings["windowSize"][1], np.sqrt(val) * settings["audioVisualiser"]["gain"])
             if targetHeight > currentHeights[i]:
                 currentHeights[i] += (targetHeight - currentHeights[i]) * settings["audioVisualiser"]["attack"]
             else:
@@ -439,7 +444,7 @@ while flag == True:
                 for trigger in level["triggers"]:
                     triggers.append(Trigger(trigger))
                 bgColour = level["bgColour"]
-                speed = level["speed"] #Tiles per second
+                speed = group[0] #Tiles per second
                 speed = (speed * squareWidth) / settings["FPS"] #Tiles per frame
                 xRange = level["xRange"]
                 pygame.mixer.music.play(-1)
