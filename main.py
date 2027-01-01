@@ -364,7 +364,7 @@ while flag == True:
                         player.modeLocked = True
                         player.mode = trigger.newMode
                 trigger.passed = True
-    pygame.draw.line(surface, "green", (0, lineHeight), (settings["windowSize"][0], lineHeight), width=2)
+    pygame.draw.line(surface, level["bgColour"], (0, lineHeight), (settings["windowSize"][0], lineHeight), width=2)
 
     pygame.draw.rect(surface, "white", pygame.Rect(-5, -5, settings["windowSize"][0] + 10, settings["windowSize"][1] + 10), 5)
     if settings["show%"]:
