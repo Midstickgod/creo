@@ -6,7 +6,10 @@
     "FPS": 30,
     "debug": false,
     "gameSize": 3,
-    "playerColour": "red",
+    "playerColours": [
+        "red",
+        "green"
+    ],
     "show%": true,
     "playerSpeed": 5,
     "objectColours": [
@@ -18,7 +21,9 @@
         "red",
         "yellow",
         "purple",
-        "magenta"
+        "magenta",
+        "white",
+        "green"
     ],
     "defaultColour": "white",
     "noclip": false,

@@ -14,11 +14,11 @@ defaultSettings = { # The * means you can change it in game
     "FPS": 30,
     "debug": False, #* f3
     "gameSize": 3, #Grid thing takes up a third of the screen,
-    "playerColour": "red",
+    "playerColours": ["red", "green"],
     "show%": True, #* %
     "playerSpeed": 5,
     "objectColours": ["black", "white", "purple"],
-    "triggerColours": ["red", "yellow", "purple", "magenta"],
+    "triggerColours": ["red", "yellow", "purple", "magenta", "white", "green"],
     "defaultColour": "white",
     "noclip": False, #Quite easy to make this changeable in game but icba (Tortoised?)
     "audioVisualiser": {
@@ -82,8 +82,24 @@ class Player:
         self.finished = False
         self.noclip = settings["noclip"]
         self.pushed = False
+        self.mode = 0
+        self.modeLocked = False
     def tick(self):
-        if "left shift" in keysDown:
+        if not self.modeLocked:
+            if "left shift" in keysDown:
+                self.mode = 1
+            else:
+                if self.mode == 1:
+                    self.coords[0] = math.floor(self.coords[0]) + 0.5
+                    self.coords[1] = math.floor(self.coords[1]) + 0.5#Rounds it to nearest square if your not aligned
+                    if self.coords[0] < levelxRanges[int(self.coords[1])][0]:#Generosity
+                        self.coords[0] += 1
+                    if self.coords[0] > levelxRanges[int(self.coords[1])][1]:
+                        self.coords[0]
+                    if levelRank - self.coords[1] < playerRank and self.coords[1] < levelRank:
+                        self.coords[1] += 1
+                self.mode = 0
+        if self.mode == 1:
             for key in keysDown:
                 if key in self.controls[0]: #Up - W
                     self.coords[1] += playerSpeed
@@ -99,7 +115,7 @@ class Player:
                     self.coords[1] -= playerSpeed
                 if key in self.controls[3]: # Right - D
                     self.coords[0] += playerSpeed
-        else:
+        elif self.mode == 0:
             for key in keyPresses:
                 if key in self.controls[0]: #Up - W
                     self.coords[1] += 1
@@ -115,16 +131,6 @@ class Player:
                     self.coords[1] -= 1
                 if key in self.controls[3]: # Right - D
                     self.coords[0] += 1
-            if keyPresses != {}:
-                self.coords[0] = math.floor(self.coords[0]) + 0.5
-                self.coords[1] = math.floor(self.coords[1]) + 0.5#Rounds it to nearest square if your not aligned
-                if self.coords[0] < levelxRanges[int(self.coords[1])][0]:#Generosity
-                    self.coords[0] += 1
-                if self.coords[0] > levelxRanges[int(self.coords[1])][1]:
-                    self.coords[0]
-                if levelRank - self.coords[1] < playerRank and self.coords[1] < levelRank:
-                    self.coords[1] += 1
-
         self.coords[1] %= level["len"]
         self.hitbox = (self.coords[0] - 0.25, self.coords[1] + 0.25, 0.5, 0.5)
         
@@ -188,6 +194,8 @@ class Trigger:
         if self.type == 4:
             self.newColour = self.typeData["colour"]
             self.colour = self.typeData["colour"]
+        if self.type == 5:
+            self.newMode = self.typeData["newMode"]
                 
 #===FUNCTIONS===#
 
@@ -223,7 +231,6 @@ orderedSpeeds = [[i.newSpeed, i.coords[1]] for i in orderedSpeeds] #first elemen
 orderedSpeeds.append([level["speed"], 0])
 orderedSpeeds.append([level["speed"], level["len"]])
 orderedSpeeds.sort(key=lambda element: element[1])
-print(orderedSpeeds)
 levelLen = 0
 totalTime = 0
 flag = True
@@ -234,10 +241,7 @@ for i in range(len(orderedSpeeds)):
             flag = False
             group = orderedSpeeds[i]
             startTime = totalTime - ((orderedSpeeds[i + 1][1] - orderedSpeeds[i][1]) / orderedSpeeds[i][0])
-        print(i, orderedSpeeds[i], totalTime)
-print(startTime)
 startTime = startTime + (start - group[1]) / group[0]
-print(group, startTime)
 print("Level length: " + str(int(totalTime)) + "s")
 pygame.mixer.music.play(-1, startTime)
 bgColour = level["bgColour"]
@@ -323,10 +327,10 @@ while flag == True:
     
     #Player
     if player.finished:
-        pygame.draw.circle(surface, settings["playerColour"], player.finalCoords, squareWidth * (math.sqrt(2) / 4), width=0)
+        pygame.draw.circle(surface, settings["playerColours"][player.mode], player.finalCoords, squareWidth * (math.sqrt(2) / 4), width=0)
     else:
         playerScreenCoords = translateCoords(player.coords)
-        pygame.draw.circle(surface, settings["playerColour"], playerScreenCoords, squareWidth * (math.sqrt(2) / 4), width=0)
+        pygame.draw.circle(surface, settings["playerColours"][player.mode], playerScreenCoords, squareWidth * (math.sqrt(2) / 4), width=0)
 
     #Objects
     for object in objects:
@@ -353,6 +357,12 @@ while flag == True:
                     player.pushed = False
                 if trigger.type == 4:
                     bgColour = trigger.newColour
+                if trigger.type == 5:
+                    if trigger.newMode == -1:
+                        player.modeLocked = False
+                    else:
+                        player.modeLocked = True
+                        player.mode = trigger.newMode
                 trigger.passed = True
     pygame.draw.line(surface, "green", (0, lineHeight), (settings["windowSize"][0], lineHeight), width=2)
 
@@ -465,7 +475,7 @@ while flag == True:
                         print("<Showing Percent>")
                     else:
                         print("<Hiding Percent>")
-            if pygame.key.name(event.key) == "q":
+            if pygame.key.name(event.key) == "q" and (paused or player.finished or player.dead):
                 pygame.display.quit()
                 print("Quitting...")
                 flag = False

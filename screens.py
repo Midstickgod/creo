@@ -10,6 +10,8 @@ def paused(windowSize, surface):
     alpha = pygame.Surface(windowSize, pygame.SRCALPHA)
     pygame.draw.rect(alpha, "#000000aa", alpha.get_rect())
     surface.blit(alpha, (0, 0))
+    text = calibriLarge.render("Press q to quit", True, "white")
+    surface.blit(text, text.get_rect(center = surface.get_rect().center)) 
 
 def death(windowSize, surface):
     alpha = pygame.Surface(windowSize, pygame.SRCALPHA)
